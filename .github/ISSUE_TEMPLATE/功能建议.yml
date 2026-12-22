@@ -1,0 +1,16 @@
+name: 功能建议
+description: 提出新功能或改进想法
+labels: [enhancement]
+body:
+  - type: textarea
+    id: pain
+    attributes:
+      label: 要解决的痛点
+      placeholder: 日常产权工作中哪一步费时费力？工具能帮上什么？
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 期望的做法
+      placeholder: 你期望工具怎么帮你（越具体越好）

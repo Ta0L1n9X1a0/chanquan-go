@@ -1,0 +1,40 @@
+name: 问题反馈（BUG）
+description: 报告使用中遇到的问题
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！**注意：请勿在 issue 中粘贴真实企业名称、信用代码、联系人等敏感信息**，建议用虚构名称替代。
+        小问题也可以直接在软件「反馈」页签提交（直达开发者邮箱）。
+  - type: dropdown
+    id: version
+    attributes:
+      label: 版本
+      description: 黑窗口/关于信息里的版本号
+      options:
+        - v0.4.0
+        - v0.3.0 及更早
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: 出问题的功能
+      options:
+        - 转换
+        - 起草
+        - 体检
+        - 配置/台账导入
+        - 反馈
+        - 启动/安装
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么 + 期望什么
+      placeholder: 描述现象、复现步骤、期望行为（可附截图，注意脱敏）
+    validations:
+      required: true

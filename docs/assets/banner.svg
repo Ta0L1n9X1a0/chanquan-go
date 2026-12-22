@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#141c2b"/>
+      <stop offset="1" stop-color="#1b2436"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b8cff"/>
+      <stop offset="1" stop-color="#3d6ef7"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="300" fill="url(#bg)"/>
+  <circle cx="1080" cy="60" r="180" fill="#3d6ef7" opacity="0.08"/>
+  <circle cx="120" cy="260" r="140" fill="#5b8cff" opacity="0.07"/>
+  <rect x="80" y="86" width="10" height="10" rx="3" fill="url(#accent)"/>
+  <rect x="100" y="86" width="52" height="10" rx="3" fill="#2a3752"/>
+  <text x="80" y="150" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-size="44" font-weight="700" fill="#ffffff">产权请示生产工具</text>
+  <text x="80" y="192" font-family="'Microsoft YaHei','PingFang SC',sans-serif" font-size="18" fill="#8ea3c0">下级来文一键转换 · 制式请示从零起草 · 全级次台账体检</text>
+  <rect x="80" y="216" width="118" height="30" rx="15" fill="rgba(255,255,255,0.08)"/>
+  <text x="139" y="236" text-anchor="middle" font-family="'Microsoft YaHei',sans-serif" font-size="13" fill="#c3cddc">本机运行 · 数据不出本机</text>
+  <rect x="208" y="216" width="118" height="30" rx="15" fill="rgba(255,255,255,0.08)"/>
+  <text x="267" y="236" text-anchor="middle" font-family="'Microsoft YaHei',sans-serif" font-size="13" fill="#c3cddc">Windows 单文件</text>
+  <rect x="336" y="216" width="118" height="30" rx="15" fill="rgba(255,255,255,0.08)"/>
+  <text x="395" y="236" text-anchor="middle" font-family="'Microsoft YaHei',sans-serif" font-size="13" fill="#c3cddc">台账越用越准</text>
+  <text x="1120" y="262" text-anchor="end" font-family="Consolas,monospace" font-size="12" fill="#5b6b7b">chanquan-go · Go</text>
+</svg>

@@ -1,0 +1,1079 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>产权请示生产工具（Go 版）</title>
+<style>
+  :root {
+    --line: #e6e9f0; --bg: #f5f6fa; --card: #ffffff; --ink: #1a2233;
+    --muted: #6b7688; --accent: #3d6ef7; --accent-dark: #2c55d9;
+    --ok: #0e9f6e; --warn-bg: #fff9eb; --warn-line: #f2c94c99;
+    --ring: rgba(61,110,247,.18);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-font-smoothing: antialiased; }
+  body { margin: 0; font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+         background:
+           radial-gradient(1200px 300px at 50% -120px, #e4ebfd 0%, transparent 60%),
+           var(--bg);
+         color: var(--ink); font-size: 14px; line-height: 1.55; }
+  header { background: linear-gradient(180deg, #1b2436, #141c2b); color: #fff;
+           padding: 14px 28px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
+           box-shadow: 0 2px 12px rgba(20,28,43,.18); position: sticky; top: 0; z-index: 10; }
+  .brand { font-size: 17px; font-weight: 600; letter-spacing: .3px; display: flex; align-items: center; }
+  .brand::before { content: ""; width: 10px; height: 10px; border-radius: 3px;
+                   background: linear-gradient(135deg, #5b8cff, #3d6ef7); margin-right: 10px;
+                   box-shadow: 0 0 8px rgba(91,140,255,.7); }
+  .brand span { font-weight: 400; font-size: 12px; opacity: .6; margin-left: 10px; }
+  nav { display: flex; gap: 4px; background: rgba(255,255,255,.08); border-radius: 999px; padding: 4px; }
+  nav .tab { background: transparent; color: #b9c4d6; border: 0; border-radius: 999px;
+             padding: 6px 18px; cursor: pointer; font-size: 14px; transition: all .15s ease; }
+  nav .tab:hover { background: rgba(255,255,255,.12); color: #fff; }
+  nav .tab.active { background: linear-gradient(180deg, #5280ff, #3d6ef7); color: #fff;
+                    box-shadow: 0 2px 8px rgba(61,110,247,.45); }
+  .badges { margin-left: auto; display: flex; gap: 8px; }
+  .badge { font-size: 12px; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,.1);
+           display: inline-flex; align-items: center; gap: 6px; color: #c3cddc; }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .8; }
+  .badge.ok { color: #6fe3b0; } .badge.miss { color: #ffab9e; }
+  main { max-width: 1080px; margin: 24px auto 40px; padding: 0 16px; }
+  .tabpane[hidden] { display: none; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+            padding: 20px 24px; margin-bottom: 18px;
+            box-shadow: 0 1px 2px rgba(23,35,61,.04), 0 8px 24px -18px rgba(23,35,61,.14); }
+  h2 { margin: 0 0 12px; font-size: 17px; font-weight: 650; letter-spacing: .2px; }
+  h3 { margin: 20px 0 10px; font-size: 14px; font-weight: 600; color: #2a3752; }
+  label { margin-right: 14px; }
+  input[type=text], input[type=date], input[type=password], select, textarea {
+    padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px;
+    font-size: 13px; font-family: inherit; color: var(--ink); background: #fbfcfe;
+    transition: border-color .15s, box-shadow .15s; }
+  input:hover, textarea:hover, select:hover { border-color: #c6cede; }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--ring); background: #fff; }
+  button { background: linear-gradient(180deg, #5280ff, #3d6ef7); color: #fff; border: 0;
+           border-radius: 8px; padding: 8px 20px; cursor: pointer; font-size: 14px; font-weight: 500;
+           box-shadow: 0 1px 2px rgba(61,110,247,.35); transition: all .15s ease; }
+  button:hover { background: linear-gradient(180deg, #4571f2, #2c55d9); box-shadow: 0 3px 10px rgba(61,110,247,.4);
+                 transform: translateY(-1px); }
+  button:active { transform: translateY(0); box-shadow: 0 1px 2px rgba(61,110,247,.3); }
+  button:disabled { opacity: .45; cursor: default; transform: none; box-shadow: none; }
+  button.small { padding: 4px 12px; font-size: 13px; border-radius: 7px; }
+  button.green { background: linear-gradient(180deg, #12b981, #0e9f6e); box-shadow: 0 1px 2px rgba(14,159,110,.35); }
+  button.green:hover { background: linear-gradient(180deg, #0fa974, #0c8f63); box-shadow: 0 3px 10px rgba(14,159,110,.4); }
+  a.linkbtn { display: inline-block; background: #eef3ff; color: var(--accent); border: 1px solid #c9d8ff;
+              border-radius: 8px; padding: 5px 12px; text-decoration: none; font-size: 13px; margin-right: 8px;
+              transition: all .15s ease; }
+  a.linkbtn:hover { background: #e2eaff; border-color: #a9bff7; transform: translateY(-1px); }
+  .helpbox { background: linear-gradient(180deg, #f2f7ff, #eef4ff); border: 1px solid #d4e0ff;
+             border-left: 3px solid var(--accent); border-radius: 10px;
+             padding: 12px 16px; margin: 10px 0 16px; font-size: 13px; color: #3a4a66; }
+  .helpbox ol { margin: 6px 0 10px; padding-left: 22px; }
+  .helpbox li { margin: 4px 0; }
+  .issue { background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px;
+           padding: 10px 14px; margin: 8px 0; display: flex; justify-content: space-between;
+           align-items: center; gap: 12px; }
+  .issue button { background: linear-gradient(180deg, #12b981, #0e9f6e); padding: 4px 12px; white-space: nowrap;
+                  border-radius: 7px; font-size: 13px; }
+  .issue button:hover { background: linear-gradient(180deg, #0fa974, #0c8f63); }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; margin: 8px 0;
+          border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 10px; font-size: 13px; text-align: left; }
+  tr:last-child td { border-bottom: 0; }
+  th { background: #f7f8fc; font-weight: 600; color: #2a3752; }
+  .company td:first-child { width: 150px; color: var(--muted); }
+  .company input, .company textarea { width: 100%; }
+  .company textarea { min-height: 54px; }
+  pre { background: #f7f8fc; border: 1px solid var(--line); padding: 12px 14px; white-space: pre-wrap;
+        font-size: 12px; max-height: 360px; overflow: auto; border-radius: 10px; font-family: ui-monospace,
+        "Cascadia Mono", Consolas, monospace; }
+  pre::-webkit-scrollbar { width: 8px; height: 8px; }
+  pre::-webkit-scrollbar-thumb { background: #ccd3e0; border-radius: 999px; }
+  pre::-webkit-scrollbar-thumb:hover { background: #b3bdce; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .err { color: #d92d20; }
+  .files a { margin-right: 12px; color: var(--accent); text-decoration: none; font-weight: 500; }
+  .files a:hover { text-decoration: underline; }
+  details summary { cursor: pointer; font-size: 14px; font-weight: 500; color: #2a3752;
+                    padding: 6px 0; user-select: none; }
+  details summary:hover { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">产权请示生产工具 <span>Go 版 · 本机运行 · 数据不出本机</span></div>
+  <nav>
+    <button class="tab active" data-tab="convert" onclick="showTab('convert')">转换</button>
+    <button class="tab" data-tab="draft" onclick="showTab('draft')">起草</button>
+    <button class="tab" data-tab="checkup" onclick="showTab('checkup')">体检</button>
+    <button class="tab" data-tab="config" onclick="showTab('config')">配置</button>
+    <button class="tab" data-tab="feedback" onclick="showTab('feedback')">反馈</button>
+  </nav>
+  <div class="badges">
+    <span class="badge miss" id="badge-profile">配置未完成</span>
+    <span class="badge miss" id="badge-ocr">OCR 未配置</span>
+  </div>
+</header>
+<main>
+
+<!-- ============ 转换 ============ -->
+<section id="tab-convert" class="tabpane">
+  <h2>转换：下级单位请示 → 上级制式请示</h2>
+  <form id="f">
+    <input type="file" id="file" required accept=".pdf,.docx" multiple>
+    <span class="muted">可选多个文件（批量模式）</span>
+    <label>成文日期 <input type="date" id="date"></label>
+    <label>登记类型
+      <select id="kind">
+        <option value="">自动识别</option>
+        <option value="占有">占有</option>
+        <option value="变动">变动</option>
+        <option value="注销">注销</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="ocr" checked> 扫描件走 OCR</label>
+    <button id="go" type="submit">解析并核对</button>
+    <span id="upmsg" class="muted"></span>
+  </form>
+  <div id="result" hidden>
+    <h3>核对与采纳 <span class="muted">问题卡片可一键采纳（自动写入记忆）；表单可直接修改（修正自动记忆）</span></h3>
+    <div id="issues"></div>
+    <div id="companies"></div>
+    <p><button id="gen">生成 docx</button> <span id="genmsg" class="muted"></span></p>
+    <p id="outputs" class="files"></p>
+  </div>
+  <div id="batch" hidden>
+    <h3 id="batch-summary"></h3>
+    <table id="batch-table"></table>
+    <p id="batch-files" class="files"></p>
+  </div>
+  <details id="srcbox">
+    <summary>原文预览（来自原文件信息提取）</summary>
+    <pre id="source">（尚未解析）</pre>
+  </details>
+</section>
+
+<!-- ============ 起草 ============ -->
+<section id="tab-draft" class="tabpane" hidden>
+  <h2>起草：从零起草一份请示（不上传文件）</h2>
+  <p>
+    <label>链条跳
+      <select id="dhop">
+        <option value="sub">二级单位 → 集团</option>
+        <option value="group">集团 → 省国资委</option>
+      </select>
+    </label>
+    <label>登记类型
+      <select id="dkind"><option>占有</option><option>变动</option><option>注销</option></select>
+    </label>
+    <label>成文日期 <input type="date" id="ddate"></label>
+  </p>
+  <p id="dorgline">发文单位名称 <input id="dsender" style="width:320px">　<span id="dtarget" class="muted"></span></p>
+  <h3>企业信息 <button type="button" class="small" id="dfetch">按名称带出（记忆/台账）</button> <span id="dfmsg" class="muted"></span></h3>
+  <p>企业名称 <input id="dname" list="dnames" style="width:340px">
+    <datalist id="dnames"></datalist>
+    　依据句 <input id="dbasis" style="width:380px" placeholder="根据《××董事会决议》，"></p>
+  <table class="company" id="dfields"></table>
+  <h3>批文/决议原文 <span class="muted">（可选：粘贴后让 AI 起草说明段；内容将发送至你配置的大模型服务）</span></h3>
+  <textarea id="dsrctext" style="width:100%;min-height:72px"></textarea>
+  <p><button type="button" class="small" id="dassist">AI 起草说明段</button> <span id="dassistmsg" class="muted"></span></p>
+  <h3>经济行为说明 <button type="button" class="small" id="dnreview">AI 校对说明段</button>
+    <select id="dnmode"><option value="L1">脱敏送审（推荐）</option><option value="L2">全文送审</option></select>
+    <span id="dnmsg" class="muted"></span></h3>
+  <textarea id="dnarr" style="width:100%;min-height:72px"></textarea>
+  <div id="dncards"></div>
+  <h3>出资人表 <span class="muted">序号自动带出；合计行自动求和</span></h3>
+  <div id="drows"></div>
+  <p><button type="button" class="small" id="daddrow">添加出资人行</button>
+     <button type="button" class="small" id="daddtotal">添加合计行</button></p>
+  <p>联系人（可选）：<input id="dcname" placeholder="姓名" style="width:110px">
+     <input id="dcphone" placeholder="电话" style="width:150px"></p>
+  <p><button id="dgen">生成 docx</button> <span id="dmsg" class="muted"></span></p>
+  <p id="doutputs" class="files"></p>
+</section>
+
+<!-- ============ 体检 ============ -->
+<section id="tab-checkup" class="tabpane" hidden>
+  <h2>台账体检 <span class="muted">清洗归一 · 七类质检 · 多维统计 · 三分钟出报告；数据不出本机</span></h2>
+  <p class="muted">选用一份台账（默认用全部已导入台账的合并视图），点「开始体检」；报告含官方《全级次企业（法人口径）统计汇总表》版式、质检异常清单与字段填写率。</p>
+  <p>
+    <select id="cu_ledger" style="min-width:380px"><option value="">合并视图（全部已导入台账）</option></select>
+    <button id="cu_run">开始体检</button>
+    <a class="linkbtn" id="cu_download" href="/api/checkup/report" download hidden>下载体检报告 xlsx</a>
+    <span id="cu_msg" class="muted"></span>
+  </p>
+  <div id="cu_summary" hidden>
+    <h3>结果摘要</h3>
+    <p id="cu_cards"></p>
+    <table id="cu_stats" style="max-width:560px"></table>
+    <h3>问题清单预览 <span class="muted" id="cu_more"></span></h3>
+    <table id="cu_issues" style="max-width:980px"></table>
+  </div>
+</section>
+
+<!-- ============ 配置 ============ -->
+<section id="tab-config" class="tabpane" hidden>
+  <h2>组织配置 <span class="muted" id="cfgnotice"></span></h2>
+  <p class="muted">保存后立即生效（写入本机 profile.json；OCR Token 写入设置文件，绝不回显）。</p>
+  <table class="company">
+    <tr><td>发起单位<br><span class="muted">（决定请示以谁的名义发出）</span></td>
+        <td><select id="cg_role"><option value="group">集团本部</option><option value="sub">二级单位</option></select></td></tr>
+    <tr><td>集团名称<br><span class="muted" id="cg_grouphint"></span></td><td><input id="cg_group"></td></tr>
+    <tr class="role-group"><td>集团主送机关</td><td><input id="cg_submit" placeholder="如：省政府国资委"></td></tr>
+    <tr class="role-group"><td>集团联系人</td><td><input id="cg_cname"></td></tr>
+    <tr class="role-group"><td>集团联系电话</td><td><input id="cg_cphone"></td></tr>
+    <tr class="role-sub"><td>二级单位名称<br><span class="muted">（起草模式默认发文方）</span></td>
+        <td><input id="cg_suborg"></td></tr>
+    <tr class="role-sub"><td>二级单位联系人</td><td><input id="cg_scname"></td></tr>
+    <tr class="role-sub"><td>二级单位联系电话</td><td><input id="cg_scphone"></td></tr>
+    <tr><td>一户一文拆分<br><span class="muted">（多户来文是否拆成每户一份）</span></td>
+        <td><select id="cg_split"><option value="是">是</option><option value="否">否</option></select></td></tr>
+    <tr><td>OCR Token<br><span class="muted" id="cg_tokenstate"></span></td>
+        <td><input id="cg_token" type="password" placeholder="留空则不修改" style="width:420px"></td></tr>
+  </table>
+  <h3>AI 助手（DeepSeek，用于起草助手与全文校对；自愿付费，用量在 DeepSeek 控制台查看）</h3>
+  <table class="company">
+    <tr><td>API 地址</td><td><input id="cg_llmurl" placeholder="https://api.deepseek.com（内网/Ollama 模型改此地址即可）"></td></tr>
+    <tr><td>模型</td><td><input id="cg_llmmodel" placeholder="deepseek-flash（校对）/ deepseek-v4-pro（起草更佳）"></td></tr>
+    <tr><td>API Key<br><span class="muted">自愿付费，只写不读</span></td>
+        <td><input id="cg_llmkey" type="password" placeholder="留空则不修改" style="width:420px">
+          <a class="linkbtn" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">获取 DeepSeek API Key ↗</a></td></tr>
+  </table>
+  <h3>风格样本 <span class="muted">粘贴本单位历史文书片段（每段一段落），AI 起草与校对将贴合本单位行文习惯</span></h3>
+  <textarea id="cg_style" style="width:100%;min-height:60px" placeholder="粘贴一段本单位历史请示/文书…"></textarea>
+  <p><button type="button" class="small" id="styleadd">添加样本</button>
+     <button type="button" class="small" id="styleclear">清空</button>
+     <span class="muted" id="stylenote"></span></p>
+  <h3>组织惯例 <span class="muted">贵单位行文的固定口径与惯用语（如"依据句式/落款措辞/惯用简称"），AI 起草与校对将严格遵守；逐条维护</span></h3>
+  <p><input id="cv_key" placeholder="惯例名称，如：依据句式" style="width:220px">
+     <input id="cv_value" placeholder="惯例内容，如：根据《××公司董事会2025年第N次会议决议》，" style="width:460px">
+     <button type="button" class="small" id="cvadd">添加/更新</button></p>
+  <table id="cvlist" style="max-width:720px"></table>
+  <div class="helpbox">
+    <b>获取 OCR Token（PaddleOCR 开放平台，注册即可使用，免费额度以官方页面为准）</b>
+    <ol>
+      <li>注册 / 登录百度账号（AI Studio）</li>
+      <li>打开 <a href="https://aistudio.baidu.com/account/accessToken" target="_blank" rel="noopener">AI Studio Access Token 页面</a>，创建一个访问令牌</li>
+      <li>复制令牌粘贴到上方输入框，点「保存配置」即可</li>
+      <li>用量与免费额度可在 <a href="https://aistudio.baidu.com/paddleocr/overview" target="_blank" rel="noopener">PaddleOCR 开放平台控制台</a> 查看（支持 API 等多种接入方式）</li>
+    </ol>
+    <a class="linkbtn" href="https://aistudio.baidu.com/account/accessToken" target="_blank" rel="noopener">获取 Token ↗</a>
+    <a class="linkbtn" href="https://aistudio.baidu.com/paddleocr/overview" target="_blank" rel="noopener">PaddleOCR 开放平台 ↗</a>
+  </div>
+  <h3>台账导入 <span class="muted">上传本单位台账 xlsx，起草「按名称带出」与信用代码校验将直接使用；数据仅存本机</span></h3>
+  <p class="muted">两种方式：① 直接上传单位现行台账（自动识别表头，含「股东信息明细」表时出资人表一并带入）；② <a href="/api/ledger/template" download>下载标准模板</a>，填好后上传。</p>
+  <p><input type="file" id="ldfile" accept=".xlsx"> <button type="button" class="small" id="ldimport">导入台账</button> <span id="ldmsg" class="muted"></span></p>
+  <table id="ldlist" style="max-width:680px"></table>
+  <p><button id="cfgsave">保存配置</button> <span id="cfgmsg" class="muted"></span></p>
+</section>
+
+<!-- ============ 反馈 ============ -->
+<section id="tab-feedback" class="tabpane" hidden>
+  <h2>反馈中心 <span class="muted">显式提交，绝非自动遥测；统计只在本机累积，勾选后才随反馈外发</span></h2>
+  <h3>本机使用统计</h3>
+  <table id="stats-table" style="max-width:420px"></table>
+  <h3>写反馈（BUG / 建议 / 体验问题）</h3>
+  <textarea id="fbtext" style="width:100%;min-height:96px" placeholder="请描述发生了什么、期望什么…"></textarea>
+  <p><label><input type="checkbox" id="fbstats" checked> 附带上面的本机使用统计（不包含任何文书内容与企业数据）</label></p>
+  <p><button id="fbsend">提交反馈</button> <span id="fbmsg" class="muted"></span></p>
+  <h3>本机反馈历史（最近 50 条）</h3>
+  <table id="fb-history"></table>
+</section>
+
+
+</main>
+<script>
+let session = null;
+let meta = null;
+let drowList = [];
+const $ = id => document.getElementById(id);
+const rowLabels = ["序号","出资人名称","统一社会信用代码","出资人类别","实缴注册资本","认缴注册资本","股权比例"];
+
+// ---- 页签 ----
+function showTab(name) {
+  document.querySelectorAll(".tabpane").forEach(p => { p.hidden = p.id !== "tab-" + name; });
+  document.querySelectorAll("nav .tab").forEach(b => {
+    b.classList.toggle("active", b.dataset.tab === name);
+  });
+  if (name === "feedback") {
+    loadFeedbackHistory();
+    renderStats();
+  }
+  if (name === "checkup") {
+    loadCheckupStatus();
+  }
+}
+
+function updateBadges() {
+  const bp = $("badge-profile"), bo = $("badge-ocr");
+  bp.textContent = meta.hasProfile ? "配置 ✓" : "配置未完成";
+  bp.className = "badge " + (meta.hasProfile ? "ok" : "miss");
+  bo.textContent = meta.hasOcrToken ? "OCR ✓" : "OCR 未配置";
+  bo.className = "badge " + (meta.hasOcrToken ? "ok" : "miss");
+}
+
+// ---- 配置 ----
+async function loadMeta() {
+  const r = await fetch("/api/meta");
+  meta = await r.json();
+  updateBadges();
+  $("cg_group").value = meta.group || "";
+  $("cg_submit").value = meta.submitTo || "";
+  $("cg_cname").value = meta.contactName || "";
+  $("cg_cphone").value = meta.contactPhone || "";
+  $("cg_suborg").value = meta.subOrg || "";
+  $("cg_scname").value = meta.subContactName || "";
+  $("cg_scphone").value = meta.subContactPhone || "";
+  $("cg_role").value = meta.role === "sub" ? "sub" : "group";
+  applyRole();
+  $("cg_suborg").value = meta.subOrg || "";
+  $("cg_scname").value = meta.subContactName || "";
+  $("cg_scphone").value = meta.subContactPhone || "";
+  $("cg_split").value = meta.split ? "是" : "否";
+  $("cg_token").value = "";
+  $("cg_token").placeholder = meta.hasOcrToken ? "已配置（留空则不修改）" : "未配置";
+  if (!$("cg_llmurl").value) $("cg_llmurl").value = meta.llmBaseURL || "";
+  if (!$("cg_llmmodel").value) $("cg_llmmodel").value = meta.llmModel || "";
+  $("cg_llmkey").placeholder = meta.hasLLMKey ? "已配置（留空则不修改）" : "未配置";
+  refreshStyleNote();
+  $("cfgnotice").textContent = meta.hasProfile
+    ? (meta.hasOcrToken ? "已配置" : "已配置（OCR Token 未设，扫描件不可用）")
+    : "尚未完成组织配置，请填写并保存";
+  if (!meta.hasProfile) showTab("config");
+  loadConventions();
+  // 起草默认值（仅空值填充；按发起单位角色取对应联系信息）
+  const role = meta.role === "sub" ? "sub" : "group";
+  $("dhop").value = role;
+  const org = role === "sub" ? meta.subOrg : meta.group;
+  const cn = role === "sub" ? meta.subContactName : meta.contactName;
+  const cp = role === "sub" ? meta.subContactPhone : meta.contactPhone;
+  if (org && !$("dsender").value) $("dsender").value = org;
+  if (cn && !$("dcname").value) $("dcname").value = cn;
+  if (cp && !$("dcphone").value) $("dcphone").value = cp;
+  loadLedgerImports();
+}
+
+// ---- 台账导入 ----
+async function loadLedgerImports() {
+  const r = await fetch("/api/ledger/imports");
+  const d = await r.json();
+  const tb = $("ldlist");
+  tb.innerHTML = "";
+  if (!(d.imports || []).length) {
+    tb.innerHTML = '<tr><td class="muted">尚未导入台账（导入后起草带出与信用代码校验立即生效）</td></tr>';
+    return;
+  }
+  const trh = document.createElement("tr");
+  ["文件", "企业数", "出资人数", ""].forEach(h => {
+    const th = document.createElement("th"); th.textContent = h; trh.appendChild(th);
+  });
+  tb.appendChild(trh);
+  d.imports.forEach(it => {
+    const tr = document.createElement("tr");
+    const tdN = document.createElement("td"); tdN.textContent = it.original || it.file;
+    const tdC = document.createElement("td"); tdC.textContent = it.companies;
+    const tdS = document.createElement("td"); tdS.textContent = it.shareholders;
+    const tdX = document.createElement("td");
+    const del = document.createElement("button");
+    del.className = "small"; del.textContent = "删除";
+    del.onclick = async () => {
+      if (!confirm("确定删除该台账？")) return;
+      await fetch("/api/ledger/import/delete", { method: "POST",
+        headers: {"Content-Type": "application/json"}, body: JSON.stringify({ file: it.file }) });
+      loadLedgerImports();
+    };
+    tdX.appendChild(del);
+    tr.appendChild(tdN); tr.appendChild(tdC); tr.appendChild(tdS); tr.appendChild(tdX);
+    tb.appendChild(tr);
+  });
+}
+$("ldimport").addEventListener("click", async () => {
+  const f = $("ldfile").files[0];
+  if (!f) { $("ldmsg").textContent = "请先选择 .xlsx 文件"; return; }
+  $("ldimport").disabled = true; $("ldmsg").textContent = "导入中…";
+  try {
+    const fd = new FormData(); fd.append("file", f);
+    const r = await fetch("/api/ledger/import", { method: "POST", body: fd });
+    const d = await r.json();
+    if (d.error) { $("ldmsg").innerHTML = '<span class="err">' + d.error + '</span>'; return; }
+    $("ldmsg").textContent = "导入成功：" + d.companies + " 家企业、" + d.shareholders + " 家带出资人明细";
+    $("ldfile").value = "";
+    loadLedgerImports();
+  } finally { $("ldimport").disabled = false; }
+});
+
+// ---- 台账体检 ----
+async function loadCheckupStatus() {
+  const r = await fetch("/api/checkup/status");
+  const d = await r.json();
+  const sel = $("cu_ledger");
+  sel.innerHTML = '<option value="">合并视图（全部已导入台账，共 ' + (d.total || 0) + ' 家）</option>';
+  (d.imports || []).forEach(it => {
+    const o = document.createElement("option");
+    o.value = it.file;
+    o.textContent = (it.original || it.file) + "（" + it.companies + " 家）";
+    sel.appendChild(o);
+  });
+}
+$("cu_run").addEventListener("click", async () => {
+  $("cu_run").disabled = true; $("cu_msg").textContent = "体检中…";
+  $("cu_summary").hidden = true;
+  try {
+    const r = await fetch("/api/checkup/run", { method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ file: $("cu_ledger").value }) });
+    const d = await r.json();
+    if (d.error) { $("cu_msg").innerHTML = '<span class="err">' + d.error + '</span>'; return; }
+    $("cu_msg").textContent = "";
+    $("cu_download").hidden = false;
+    $("cu_summary").hidden = false;
+    const card = (n, label, cls) =>
+      '<span class="badge ' + cls + '" style="font-size:14px;padding:6px 16px">' + label + ' ' + n + '</span>';
+    $("cu_cards").innerHTML =
+      card(d.totalWithGroup, "总户数", "") + "　" +
+      card(d.errors, "错误", "miss") + "　" +
+      card(d.warnings, "警告", "miss") + "　" +
+      card(d.notes, "关注", "") + "　" +
+      card(d.newEst, "当年新设", "") + "　" +
+      card(d.canceled, "注销吊销", "");
+    const tb = $("cu_stats"); tb.innerHTML = "";
+    const addRow = (k, v) => {
+      const tr = document.createElement("tr");
+      const td1 = document.createElement("td"); td1.textContent = k;
+      const td2 = document.createElement("td"); td2.textContent = v;
+      tr.appendChild(td1); tr.appendChild(td2); tb.appendChild(tr);
+    };
+    addRow("一句话分布", d.summary);
+    (d.level || []).forEach(l => addRow(l.Level + " 级", l.Count + " 户"));
+    $("cu_issues").innerHTML = "";
+    const MAXP = 50;
+    const shown = (d.issues || []).slice(0, MAXP);
+    if (!shown.length) {
+      $("cu_issues").innerHTML = '<tr><td class="muted">未发现问题</td></tr>';
+      $("cu_more").textContent = "";
+    } else {
+      const trh = document.createElement("tr");
+      ["级别", "企业名称", "信用代码", "问题"].forEach(h => {
+        const th = document.createElement("th"); th.textContent = h; trh.appendChild(th);
+      });
+      $("cu_issues").appendChild(trh);
+      shown.forEach(q => {
+        const tr = document.createElement("tr");
+        [q.Level, q.Name, q.Code, q.Msg].forEach(v => {
+          const td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+        });
+        $("cu_issues").appendChild(tr);
+      });
+      $("cu_more").textContent = (d.issues.length > MAXP)
+        ? ("共 " + d.issues.length + " 条，仅预览前 " + MAXP + " 条，全量见报告") : "";
+    }
+  } finally { $("cu_run").disabled = false; }
+});
+
+// ---- 发起单位角色：按角色显隐配置行 ----
+function applyRole() {
+  const isSub = $("cg_role").value === "sub";
+  document.querySelectorAll("tr.role-group").forEach(tr => { tr.style.display = isSub ? "none" : ""; });
+  document.querySelectorAll("tr.role-sub").forEach(tr => { tr.style.display = isSub ? "" : "none"; });
+  $("cg_grouphint").textContent = isSub ? "（即二级单位的主送对象）" : "";
+}
+$("cg_role").addEventListener("change", applyRole);
+
+// ---- AI 助手配置 + 风格样本 ----
+async function loadLLMConfig() {
+  const r = await fetch("/api/llm/config");
+  const d = await r.json();
+  if (!$("cg_llmurl").value) $("cg_llmurl").value = d.baseURL || "";
+  if (!$("cg_llmmodel").value) $("cg_llmmodel").value = d.model || "";
+  $("cg_llmkey").placeholder = d.hasKey ? "已配置（留空则不修改）" : "未配置";
+}
+$("styleadd").addEventListener("click", async () => {
+  const t = $("cg_style").value;
+  if (!t.trim()) { $("stylenote").textContent = "请先粘贴文本"; return; }
+  const r = await fetch("/api/style", { method: "POST",
+    headers: {"Content-Type": "application/json"}, body: JSON.stringify({ text: t }) });
+  const d = await r.json();
+  if (d.ok) { $("cg_style").value = ""; $("stylenote").textContent = "已添加，现有 " + d.samples.length + " 份样本"; }
+});
+$("styleclear").addEventListener("click", async () => {
+  await fetch("/api/style", { method: "DELETE" });
+  $("stylenote").textContent = "已清空";
+});
+function refreshStyleNote() {
+  fetch("/api/style").then(r => r.json()).then(d => {
+    $("stylenote").textContent = (d.samples || []).length ? ("现有 " + d.samples.length + " 份样本") : "暂无样本";
+  });
+}
+
+// ---- 组织惯例 ----
+async function loadConventions() {
+  const r = await fetch("/api/conventions");
+  const d = await r.json();
+  const tb = $("cvlist"); tb.innerHTML = "";
+  if (!(d.conventions || []).length) {
+    tb.innerHTML = '<tr><td class="muted">暂无惯例（AI 将仅按组织配置与风格样本措辞）</td></tr>';
+    return;
+  }
+  d.conventions.forEach(c => {
+    const tr = document.createElement("tr");
+    const tdK = document.createElement("td"); tdK.textContent = c.key; tdK.style.width = "160px";
+    const tdV = document.createElement("td"); tdV.textContent = c.value;
+    const tdX = document.createElement("td");
+    const del = document.createElement("button");
+    del.className = "small"; del.textContent = "删除";
+    del.onclick = async () => {
+      if (!confirm("删除惯例「" + c.key + "」？")) return;
+      await fetch("/api/conventions", { method: "DELETE",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ key: c.key }) });
+      loadConventions();
+    };
+    tdX.appendChild(del);
+    tr.appendChild(tdK); tr.appendChild(tdV); tr.appendChild(tdX);
+    tb.appendChild(tr);
+  });
+}
+$("cvadd").addEventListener("click", async () => {
+  const k = $("cv_key").value.trim(), v = $("cv_value").value.trim();
+  if (!k || !v) { alert("惯例名称与内容都要填"); return; }
+  await fetch("/api/conventions", { method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ key: k, value: v }) });
+  $("cv_key").value = ""; $("cv_value").value = "";
+  loadConventions();
+});
+
+$("cfgsave").addEventListener("click", async () => {
+  $("cfgsave").disabled = true; $("cfgmsg").textContent = "保存中…";
+  try {
+    const body = {
+      role: $("cg_role").value,
+      group: $("cg_group").value, submitTo: $("cg_submit").value,
+      contactName: $("cg_cname").value, contactPhone: $("cg_cphone").value,
+      subOrg: $("cg_suborg").value, subContactName: $("cg_scname").value,
+      subContactPhone: $("cg_scphone").value, split: $("cg_split").value === "是",
+      ocrToken: $("cg_token").value,
+    };
+    const r = await fetch("/api/config/save", { method: "POST",
+      headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (d.error) { $("cfgmsg").innerHTML = '<span class="err">' + d.error + '</span>'; return; }
+    $("cfgmsg").textContent = "已保存并生效";
+    const lr = await fetch("/api/llm/config", { method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ baseURL: $("cg_llmurl").value, model: $("cg_llmmodel").value,
+        key: $("cg_llmkey").value }) });
+    const ld = await lr.json();
+    if (ld.error) { $("cfgmsg").innerHTML = '<span class="err">' + ld.error + '</span>'; return; }
+    await loadMeta();
+  } finally { $("cfgsave").disabled = false; }
+});
+
+// ---- 转换 ----
+$("f").addEventListener("submit", async e => {
+  e.preventDefault();
+  const files = $("file").files;
+  if (!files.length) { $("upmsg").textContent = "请选择文件"; return; }
+  $("go").disabled = true;
+  $("upmsg").textContent = files.length > 1
+    ? "批量处理中（" + files.length + " 份，扫描件较多时会较慢）…"
+    : "解析中…";
+  try {
+    if (files.length > 1) {
+      const fd = new FormData();
+      [...files].forEach(f => fd.append("files", f));
+      fd.append("ocr", $("ocr").checked);
+      fd.append("kind", $("kind").value);
+      fd.append("date", $("date").value);
+      const r = await fetch("/api/batch", { method: "POST", body: fd });
+      const d = await r.json();
+      if (d.error) { $("upmsg").innerHTML = '<span class="err">' + d.error + '</span>'; return; }
+      $("upmsg").textContent = "完成";
+      session = d.id;
+      $("source").textContent = "批量模式：单份原文请切回单文件模式查看。";
+      renderBatch(d);
+      $("batch").hidden = false;
+      $("result").hidden = true;
+    } else {
+      const fd = new FormData();
+      fd.append("file", files[0]);
+      fd.append("ocr", $("ocr").checked);
+      fd.append("kind", $("kind").value);
+      const r = await fetch("/api/upload", { method: "POST", body: fd });
+      const d = await r.json();
+      if (d.error) { $("upmsg").innerHTML = '<span class="err">' + d.error + '</span>'; return; }
+      session = d.id;
+      $("upmsg").textContent = "完成";
+      $("source").textContent = d.source;
+      renderResult(d.requests, d.issues);
+      $("batch").hidden = true;
+      $("result").hidden = false;
+    }
+  } finally { $("go").disabled = false; }
+});
+
+function renderBatch(d) {
+  $("batch-summary").textContent = "批量结果：成功 " + d.ok + " / " + d.total;
+  const table = $("batch-table"); table.innerHTML = "";
+  const head = document.createElement("tr");
+  ["来文", "状态", "类型/户数", "产物与提示"].forEach(h => {
+    const th = document.createElement("th"); th.textContent = h; head.appendChild(th);
+  });
+  table.appendChild(head);
+  d.results.forEach(it => {
+    const tr = document.createElement("tr");
+    const tdS = document.createElement("td"); tdS.textContent = it.source;
+    const tdSt = document.createElement("td");
+    tdSt.innerHTML = it.ok ? '<span style="color:var(--ok)">✓ 成功</span>'
+                           : '<span class="err">✗ 失败</span>' + (it.error ? '<br><span class="muted">' + it.error + '</span>' : '');
+    const tdK = document.createElement("td");
+    tdK.textContent = it.ok ? (it.kind + " · " + it.count + " 户") : "-";
+    const tdO = document.createElement("td");
+    if (it.ok) {
+      (it.outputs || []).forEach(f => {
+        const a = document.createElement("a");
+        a.href = "/download?session=" + encodeURIComponent(d.id) + "&file=" + encodeURIComponent(f);
+        a.textContent = "下载"; a.className = "files";
+        tdO.appendChild(a);
+      });
+      if (it.warnings && it.warnings.length) {
+        const sp = document.createElement("span");
+        sp.className = "muted";
+        sp.textContent = it.warnings.length + " 条提示";
+        sp.title = it.warnings.join("\n");
+        tdO.appendChild(sp);
+      }
+    }
+    tr.appendChild(tdS); tr.appendChild(tdSt); tr.appendChild(tdK); tr.appendChild(tdO);
+    table.appendChild(tr);
+  });
+  const fp = $("batch-files");
+  fp.innerHTML = d.ok > 0
+    ? '<a href="/api/batch/zip?session=' + encodeURIComponent(d.id) + '">打包下载全部（zip）</a>'
+    : "";
+}
+
+function renderResult(requests, issues) {
+  const box = $("issues"); box.innerHTML = "";
+  requests.forEach((req, ri) => {
+    (issues[ri] || []).forEach((iss, ii) => {
+      const div = document.createElement("div");
+      div.className = "issue" + (iss.suggestion ? "" : " ok");
+      const text = document.createElement("span");
+      text.textContent = iss.message;
+      div.appendChild(text);
+      if (iss.suggestion) {
+        const btn = document.createElement("button");
+        btn.textContent = "一键采纳";
+        btn.onclick = async () => {
+          const r = await fetch("/api/apply-fix", { method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ session, req: ri, issue: ii }) });
+          const d = await r.json();
+          if (d.error) { alert(d.error); return; }
+          renderResult([d.request], [d.issues]);
+        };
+        div.appendChild(btn);
+      }
+      box.appendChild(div);
+    });
+  });
+
+  const cb = $("companies"); cb.innerHTML = "";
+  requests.forEach((req, ri) => {
+    const h = document.createElement("h3");
+    h.textContent = "第 " + (ri+1) + " 份：" + req.kind + " · " + req.companies.length + " 户";
+    cb.appendChild(h);
+    const fields = [["name","名称"],["est","成立日期"],["reg_place","注册地"],["level","级次"],
+      ["relation","与上级关系"],["reg_capital","注册资本"],["paid_capital","实收资本"],
+      ["uscc","统一社会信用代码"],["org_form","组织形式"],["category","企业类别"],["industries","主要行业"]];
+    req.companies.forEach((c, ci) => {
+      const table = document.createElement("table");
+      table.className = "company";
+      fields.forEach(([f, label]) => {
+        const tr = document.createElement("tr");
+        const td1 = document.createElement("td"); td1.textContent = label;
+        const td2 = document.createElement("td");
+        const input = document.createElement("textarea");
+        input.value = c[f] || "";
+        input.addEventListener("change", async () => {
+          const r = await fetch("/api/update-field", { method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ session, req: ri, ci, field: f, value: input.value }) });
+          const d = await r.json();
+          if (d.error) { alert(d.error); return; }
+          if (d.issues) { issues[ri] = d.issues; renderResult(requests, issues); }
+        });
+        td2.appendChild(input);
+        tr.appendChild(td1); tr.appendChild(td2);
+        table.appendChild(tr);
+      });
+      const trN = document.createElement("tr");
+      const tdN = document.createElement("td"); tdN.textContent = "经济行为说明";
+      const tdT = document.createElement("td");
+      const ta = document.createElement("textarea");
+      ta.value = c.narration || "";
+      ta.addEventListener("change", async () => {
+        const r = await fetch("/api/update-field", { method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({ session, req: ri, ci, field: "narration", value: ta.value }) });
+        const d = await r.json(); if (d.error) alert(d.error);
+      });
+      const aiRow = document.createElement("div");
+      aiRow.style.marginTop = "6px";
+      const aiBtn = document.createElement("button");
+      aiBtn.className = "small"; aiBtn.textContent = "AI 校对说明段";
+      const aiMode = document.createElement("select");
+      [["L1","脱敏送审（推荐）"],["L2","全文送审"]].forEach(([v,t]) => {
+        const o = document.createElement("option"); o.value = v; o.textContent = t; aiMode.appendChild(o);
+      });
+      const aiMsg = document.createElement("span"); aiMsg.className = "muted";
+      aiBtn.onclick = async () => {
+        if (!ta.value.trim()) { aiMsg.textContent = "说明段为空"; return; }
+        aiBtn.disabled = true; aiMsg.textContent = "AI 校对中…";
+        try {
+          const orgs = requests[ri].companies.map(x => x.name)
+            .concat([requests[ri].signer || "", requests[ri].main_to || "", meta.group || ""])
+            .filter(v => v);
+          const r = await fetch("/api/llm/review", { method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ text: ta.value, mode: aiMode.value, orgNames: orgs }) });
+          const d = await r.json();
+          if (d.error) { aiMsg.innerHTML = '<span class="err">' + d.error + '</span>'; return; }
+          aiMsg.textContent = "AI 返回 " + (d.issues || []).length + " 条建议";
+          const box = document.createElement("div");
+          (d.issues || []).forEach(iss => {
+            const card = document.createElement("div");
+            card.className = "issue";
+            const t = document.createElement("span");
+            t.textContent = "〔" + iss.type + "〕" + (iss.original ? "「" + iss.original + "」→ " : "") +
+              iss.suggestion + "（" + iss.reason + "）";
+            const apply = document.createElement("button");
+            apply.className = "small"; apply.textContent = "采纳";
+            apply.onclick = () => {
+              if (iss.original && ta.value.includes(iss.original)) {
+                ta.value = ta.value.replace(iss.original, iss.suggestion);
+              } else {
+                ta.value = ta.value + (ta.value.endsWith("。") ? "" : "") + iss.suggestion;
+              }
+              ta.dispatchEvent(new Event("change"));
+              card.remove();
+            };
+            card.appendChild(t); card.appendChild(apply);
+            box.appendChild(card);
+          });
+          aiRow.appendChild(box);
+        } finally { aiBtn.disabled = false; }
+      };
+      aiRow.appendChild(aiBtn); aiRow.appendChild(aiMode); aiRow.appendChild(aiMsg);
+      tdT.appendChild(ta); tdT.appendChild(aiRow);
+      trN.appendChild(tdN); trN.appendChild(tdT);
+      table.appendChild(trN);
+      cb.appendChild(table);
+    });
+  });
+}
+
+$("gen").addEventListener("click", async () => {
+  $("gen").disabled = true; $("genmsg").textContent = "生成中…";
+  try {
+    const r = await fetch("/api/generate", { method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ session, date: $("date").value }) });
+    const d = await r.json();
+    if (d.error) { $("genmsg").innerHTML = '<span class="err">' + d.error + '</span>'; return; }
+    $("genmsg").textContent = "完成";
+    const out = $("outputs"); out.innerHTML = "下载：";
+    d.files.forEach(f => {
+      const a = document.createElement("a");
+      a.href = "/download?session=" + encodeURIComponent(session) + "&file=" + encodeURIComponent(f);
+      a.textContent = f; a.download = f;
+      out.appendChild(a);
+    });
+  } finally { $("gen").disabled = false; }
+});
+
+// ---- 起草 ----
+const DFIELDS = [["est","成立日期"],["reg_place","注册地"],["level","级次"],["relation","与上级关系"],
+  ["reg_capital","注册资本"],["paid_capital","实收资本"],["uscc","统一社会信用代码"],
+  ["org_form","组织形式"],["category","企业类别"],["industries","主要行业"]];
+
+function updateDraftOrgLine() {
+  const sub = $("dhop").value === "sub";
+  $("dsender").parentElement.style.display = sub ? "" : "none";
+  $("dtarget").textContent = sub
+    ? "主送：" + (meta ? meta.group : "集团")
+    : "发文单位：" + (meta ? meta.group : "集团") + " → 主送：" + (meta ? meta.submitTo : "省国资委");
+  if (meta) {
+    if (!$("dcname").value) $("dcname").value = sub ? (meta.subContactName || "") : (meta.contactName || "");
+    if (!$("dcphone").value) $("dcphone").value = sub ? (meta.subContactPhone || "") : (meta.contactPhone || "");
+  }
+}
+$("dhop").addEventListener("change", updateDraftOrgLine);
+
+(function buildDraftFields() {
+  const tb = $("dfields");
+  DFIELDS.forEach(([f, label]) => {
+    const tr = document.createElement("tr");
+    const td1 = document.createElement("td"); td1.textContent = label;
+    const td2 = document.createElement("td");
+    const input = document.createElement("textarea");
+    input.id = "df_" + f;
+    td2.appendChild(input);
+    tr.appendChild(td1); tr.appendChild(td2);
+    tb.appendChild(tr);
+  });
+})();
+
+function renderDRows() {
+  const box = $("drows"); box.innerHTML = "";
+  const table = document.createElement("table");
+  const head = document.createElement("tr");
+  rowLabels.forEach(l => { const th = document.createElement("th"); th.textContent = l; head.appendChild(th); });
+  const thx = document.createElement("th"); head.appendChild(thx);
+  table.appendChild(head);
+  let seq = 0;
+  drowList.forEach((cells, ri) => {
+    const isTotal = (cells[0] || "").indexOf("合计") === 0;
+    if (!isTotal && !cells[0]) {
+      cells[0] = String(++seq);          // 序号自动带出
+    } else if (!isTotal && /^[0-9]+$/.test(cells[0])) {
+      seq = parseInt(cells[0], 10);      // 手填序号则从该号续排
+    }
+    const tr = document.createElement("tr");
+    cells.forEach((v, ci) => {
+      const td = document.createElement("td");
+      const input = document.createElement("input");
+      input.value = v; input.style.width = ci === 1 ? "220px" : "90px";
+      input.addEventListener("input", () => {
+        drowList[ri][ci] = input.value;
+        recomputeTotals();
+      });
+      td.appendChild(input); tr.appendChild(td);
+    });
+    const tdx = document.createElement("td");
+    const del = document.createElement("button");
+    del.textContent = "删"; del.className = "small";
+    del.onclick = () => { drowList.splice(ri, 1); renderDRows(); };
+    tdx.appendChild(del); tr.appendChild(tdx);
+    table.appendChild(tr);
+  });
+  box.appendChild(table);
+  recomputeTotals();
+}
+
+// 合计行自动求和：实缴(4)/认缴(5)按万元口径，股权比例(6)按百分数；
+// 只读数不入库争议——空值跳过，全部为空则合计留空
+function parseAmount(v) {
+  const s = (v || "").replace(/[,，\s]/g, "").replace(/万元$/, "");
+  const f = parseFloat(s);
+  return isNaN(f) ? null : f;
+}
+function parseRatio(v) {
+  const s = (v || "").replace(/[%％\s]/g, "").replace(/[,，]/g, "");
+  const f = parseFloat(s);
+  return isNaN(f) ? null : f;
+}
+function fmtNum(f) { return String(parseFloat(f.toFixed(4))); }
+function recomputeTotals() {
+  drowList.forEach((cells, ri) => {
+    if ((cells[0] || "").indexOf("合计") !== 0) return;
+    let paid = 0, paidAny = false, sub = 0, subAny = false;
+    let ratio = 0, ratioAny = false, wan = false;
+    drowList.forEach((c, j) => {
+      if (j === ri || (c[0] || "").indexOf("合计") === 0) return;
+      if ((c[4] || "").indexOf("万元") >= 0 || (c[5] || "").indexOf("万元") >= 0) wan = true;
+      const p = parseAmount(c[4]); if (p !== null) { paid += p; paidAny = true; }
+      const q = parseAmount(c[5]); if (q !== null) { sub += q; subAny = true; }
+      const r = parseRatio(c[6]); if (r !== null) { ratio += r; ratioAny = true; }
+    });
+    const unit = wan ? "万元" : "";
+    const tr = document.querySelectorAll("#drows table tr")[ri + 1]; // +1 跳过表头
+    if (!tr) return;
+    const inputs = tr.querySelectorAll("input");
+    if (paidAny) { cells[4] = fmtNum(paid) + unit; inputs[4].value = cells[4]; }
+    if (subAny)  { cells[5] = fmtNum(sub) + unit;  inputs[5].value = cells[5]; }
+    if (ratioAny){ cells[6] = fmtNum(ratio) + "%"; inputs[6].value = cells[6]; }
+  });
+}
+$("daddrow").addEventListener("click", () => { drowList.push(["","","","","","",""]); renderDRows(); });
+$("daddtotal").addEventListener("click", () => { drowList.push(["合计","","","","","",""]); renderDRows(); });
+
+$("dfetch").addEventListener("click", async () => {
+  const name = $("dname").value.trim();
+  if (!name) { $("dfmsg").textContent = "请先输入企业名称"; return; }
+  const r = await fetch("/api/draft/autofill?name=" + encodeURIComponent(name));
+  const d = await r.json();
+  $("dnames").innerHTML = (d.suggestions || []).map(n => `<option value="${n}">`).join("");
+  if (d.found) {
+    const facts = d.facts || {};
+    DFIELDS.forEach(([f]) => { const el = $("df_" + f); if (facts[f] && !el.value) el.value = facts[f]; });
+    let note = "已带出（来源：" + d.source + "）";
+    if ((d.investors || []).length && drowList.length === 0) {
+      drowList = d.investors.map(c => c.slice());
+      renderDRows();
+      note += "，出资人表已填 " + d.investors.length + " 行（认缴口径，实缴请核对）";
+    }
+    $("dfmsg").textContent = note;
+  } else {
+    $("dfmsg").textContent = "记忆/台账暂无此企业，请手工填写（生成后会自动建档）";
+  }
+});
+
+$("dassist").addEventListener("click", async () => {
+  if (!$("dsrctext").value.trim()) { $("dassistmsg").textContent = "请先粘贴批文/决议原文"; return; }
+  $("dassist").disabled = true; $("dassistmsg").textContent = "AI 起草中…";
+  try {
+    const company = { name: $("dname").value.trim() };
+    DFIELDS.forEach(([f]) => { company[f] = $("df_" + f).value; });
+    const r = await fetch("/api/llm/draft-assist", { method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ source: $("dsrctext").value, kind: $("dkind").value, company }) });
+    const d = await r.json();
+    if (d.error) { $("dassistmsg").innerHTML = '<span class="err">' + d.error + '</span>'; return; }
+    $("dnarr").value = d.draft;
+    $("dassistmsg").textContent = "草稿已填入（请人工核对后使用）";
+  } finally { $("dassist").disabled = false; }
+});
+
+$("dnreview").addEventListener("click", async () => {
+  if (!$("dnarr").value.trim()) { $("dnmsg").textContent = "说明段为空"; return; }
+  $("dnreview").disabled = true; $("dnmsg").textContent = "AI 校对中…";
+  try {
+    const orgs = [$("dsender").value, meta.group || ""].filter(v => v);
+    const r = await fetch("/api/llm/review", { method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ text: $("dnarr").value, mode: $("dnmode").value, orgNames: orgs }) });
+    const d = await r.json();
+    if (d.error) { $("dnmsg").innerHTML = '<span class="err">' + d.error + '</span>'; return; }
+    $("dnmsg").textContent = "AI 返回 " + (d.issues || []).length + " 条建议";
+    const box = $("dncards"); box.innerHTML = "";
+    (d.issues || []).forEach(iss => {
+      const card = document.createElement("div");
+      card.className = "issue";
+      const t = document.createElement("span");
+      t.textContent = "〔" + iss.type + "〕" + (iss.original ? "「" + iss.original + "」→ " : "") +
+        iss.suggestion + "（" + iss.reason + "）";
+      const apply = document.createElement("button");
+      apply.className = "small"; apply.textContent = "采纳";
+      apply.onclick = () => {
+        const ta = $("dnarr");
+        if (iss.original && ta.value.includes(iss.original)) {
+          ta.value = ta.value.replace(iss.original, iss.suggestion);
+        } else {
+          ta.value = ta.value + iss.suggestion;
+        }
+        card.remove();
+      };
+      card.appendChild(t); card.appendChild(apply);
+      box.appendChild(card);
+    });
+  } finally { $("dnreview").disabled = false; }
+});
+
+$("dgen").addEventListener("click", async () => {
+  $("dgen").disabled = true; $("dmsg").textContent = "生成中…";
+  try {
+    const company = { name: $("dname").value.trim() };
+    DFIELDS.forEach(([f]) => { company[f] = $("df_" + f).value; });
+    company.narration = $("dnarr").value;
+    const body = {
+      hop: $("dhop").value, kind: $("dkind").value, date: $("ddate").value,
+      sender: $("dsender").value, basis: $("dbasis").value,
+      contact: { name: $("dcname").value, phone: $("dcphone").value },
+      company, investors: drowList.map(cells => ({ cells })),
+    };
+    const r = await fetch("/api/draft/generate", { method: "POST",
+      headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (d.error) { $("dmsg").innerHTML = '<span class="err">' + d.error + '</span>'; return; }
+    $("dmsg").textContent = "完成";
+    (d.warnings || []).forEach(w => console.log("提示:", w));
+    const out = $("doutputs"); out.innerHTML = "下载：";
+    d.files.forEach(f => {
+      const a = document.createElement("a");
+      a.href = "/download?session=" + encodeURIComponent(d.session) + "&file=" + encodeURIComponent(f);
+      a.textContent = f; a.download = f;
+      out.appendChild(a);
+    });
+  } finally { $("dgen").disabled = false; }
+});
+
+// ---- 反馈中心 ----
+
+async function loadFeedbackHistory() {
+  const r = await fetch("/api/feedback-history");
+  const d = await r.json();
+  const tb = $("fb-history"); tb.innerHTML = "";
+  const items = d.history || [];
+  if (!items.length) {
+    tb.innerHTML = '<tr><td class="muted">暂无反馈记录</td></tr>';
+    return;
+  }
+  const head = document.createElement("tr");
+  ["时间", "送达", "内容"].forEach(h => {
+    const th = document.createElement("th"); th.textContent = h; head.appendChild(th);
+  });
+  tb.appendChild(head);
+  [...items].reverse().forEach(f => {
+    const tr = document.createElement("tr");
+    const tdT = document.createElement("td"); tdT.textContent = (f.time || "").replace("T", " ").slice(0, 19);
+    const tdD = document.createElement("td"); tdD.textContent = f.delivered ? "已送达" : "未送达";
+    const tdX = document.createElement("td"); tdX.textContent = (f.text || "").slice(0, 60);
+    tr.appendChild(tdT); tr.appendChild(tdD); tr.appendChild(tdX);
+    tb.appendChild(tr);
+  });
+}
+
+async function renderStats() {
+  const r = await fetch("/api/stats");
+  const d = await r.json();
+  const tb = $("stats-table"); tb.innerHTML = "";
+  const labels = {
+    convert_ok: "转换成功", convert_fail: "转换失败", docx_generated: "生成 docx",
+    docx_fail: "生成失败", fix_applied: "采纳修复", field_edited: "手工修改字段",
+    draft_generated: "起草生成", ocr_calls: "OCR 调用", llm_calls: "AI 调用",
+  };
+  let has = false;
+  Object.keys(labels).forEach(k => {
+    const tr = document.createElement("tr");
+    const td1 = document.createElement("td"); td1.textContent = labels[k];
+    const td2 = document.createElement("td"); td2.textContent = (d.stats || {})[k] || 0;
+    tr.appendChild(td1); tr.appendChild(td2); tb.appendChild(tr);
+    has = has || ((d.stats || {})[k] || 0) > 0;
+  });
+  if (!has) {
+    tb.innerHTML = '<tr><td class="muted">暂无使用记录</td></tr>';
+  }
+}
+
+$("fbsend").addEventListener("click", async () => {
+  const text = $("fbtext").value.trim();
+  if (!text) { $("fbmsg").textContent = "请先写反馈内容"; return; }
+  $("fbsend").disabled = true;
+  try {
+    const r = await fetch("/api/feedback", { method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ text, includeStats: $("fbstats").checked }) });
+    const d = await r.json();
+    $("fbtext").value = "";
+    if (d.delivered) {
+      $("fbmsg").textContent = "已送达，感谢反馈！";
+    } else if (d.hint) {
+      $("fbmsg").innerHTML = '<span class="err">' + d.hint + '</span>';
+    } else {
+      $("fbmsg").textContent = "已复制到剪贴板（开发者尚未配置接收端），感谢反馈！";
+      await navigator.clipboard.writeText(text).catch(() => {});
+    }
+    renderStats();
+  } finally { $("fbsend").disabled = false; }
+});
+
+// ---- 初始化 ----
+loadMeta();
+loadLLMConfig();
+renderStats();
+</script>
+</body>
+</html>

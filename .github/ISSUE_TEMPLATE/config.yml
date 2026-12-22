@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 软件内「反馈」页签（推荐）
+    url: https://github.com/Ta0L1n9X1a0/chanquan-go/releases
+    about: 使用软件内置反馈功能，一键直达开发者邮箱，无需注册 GitHub

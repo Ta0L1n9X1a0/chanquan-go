@@ -1,0 +1,17 @@
+# 构建产物
+bin/
+dist/
+*.exe
+
+# 金样回归语料（含真实业务数据，仅本机，绝不入库）
+golden/
+
+# 本机杂项
+*.log
+.DS_Store
+
+# 构建期注入的 SMTP 凭据（作者本地，绝不入库）
+build_credentials.env
+# 内嵌 poppler（构建脚本自动放置，体积大且为第三方 GPL 软件）
+internal/extract/poppler_embedded/
+internal/extract/poppler_embedded.zip
