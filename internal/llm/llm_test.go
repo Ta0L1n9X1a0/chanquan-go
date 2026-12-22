@@ -34,7 +34,7 @@ func TestDesensitizeLongNameFirst(t *testing.T) {
 	// "示例商贸新零售有限公司" 与 "示例商贸新" 同现时，长名优先替换
 	text := "示例商贸新零售有限公司应收账款"
 	masked, mapping := Desensitize(text, []string{"示例商贸新", "示例商贸新零售有限公司"})
-	if strings.Contains(masked, "武汉新港") {
+	if strings.Contains(masked, "示例商贸新零售") {
 		t.Errorf("长名应先整体替换: %s", masked)
 	}
 	if Unmask(masked, mapping) != text {

@@ -8,7 +8,7 @@ import (
 func TestNormalizeCN(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"", ""},
-		{"武汉 新港 示例商贸", "武汉新港示例商贸"},
+		{"示 例 商 贸", "示例商贸"},
 		{"2026 年 10 月 3 日", "2026年10月3日"},
 		{"根据,合同 约定", "根据，合同约定"},
 		{"码头(集团)公司", "码头（集团）公司"},
@@ -30,7 +30,7 @@ func TestNormalizeCN(t *testing.T) {
 func TestMergePDFParagraphs(t *testing.T) {
 	lines := []string{
 		"  - 2 -",
-		"新港综保〔2026〕54号",
+		"示例综保〔2026〕54号",
 		"签发人：王伟",
 		"  一、基本情况",
 		"示例商贸新零售有限公司成立于",
@@ -40,7 +40,7 @@ func TestMergePDFParagraphs(t *testing.T) {
 	got := mergePDFParagraphs(lines)
 	// 参照实现规则：只有缩进行/章节标题行开新段，其余行接上一段
 	want := []string{
-		"新港综保〔2026〕54号签发人：王伟",
+		"示例综保〔2026〕54号签发人：王伟",
 		"一、基本情况示例商贸新零售有限公司成立于2017年12月，注册资本2000万元。",
 		"二、申请事项",
 	}

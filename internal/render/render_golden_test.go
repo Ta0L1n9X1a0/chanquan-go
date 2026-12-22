@@ -332,8 +332,8 @@ func TestRenderMultiCompany(t *testing.T) {
 	req := &parse.Request{
 		Kind: "注销",
 		Companies: []parse.Company{
-			mk("示例商贸公司", "2017年12月", "2000万元", "示例商贸控股有限公司", "91420000AAAA0A0A0A"),
-			mk("咸宁示例商贸再生资源公司", "2018年3月", "800万元", "示例商贸公司", "91420000BBBB0B0B0B"),
+			mk("示例商贸公司", "2017年12月", "2000万元", "示例商贸控股有限公司", "91110000AAAA0A0A0A"),
+			mk("示例商贸再生资源公司", "2018年3月", "800万元", "示例商贸公司", "91110000BBBB0B0B0B"),
 		},
 	}
 	d := render.Render(req, "示例控股集团有限公司", "省政府国资委", "2026年12月21日", "", 29)
@@ -351,7 +351,7 @@ func TestRenderMultiCompany(t *testing.T) {
 	}
 	joined := strings.Join(txt.Paras, "\n")
 	// 三个章节（基本情况/出资人/经济行为）里每户都应有 （一）（二），且各自重新起算
-	for _, want := range []string{"（一）示例商贸公司", "（二）咸宁示例商贸再生资源公司"} {
+	for _, want := range []string{"（一）示例商贸公司", "（二）示例商贸再生资源公司"} {
 		if got := strings.Count(joined, want); got != 3 {
 			t.Errorf("二级标题 %q 出现 %d 次，应为 3 次（三个章节各一次）", want, got)
 		}
