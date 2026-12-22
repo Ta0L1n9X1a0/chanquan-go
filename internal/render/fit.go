@@ -158,11 +158,23 @@ func Generate(req *parse.Request, outDir, group, target, contact, dateCN string)
 
 // GenerateSub 二级→集团跳（《二级单位请示模版规格》确认稿）。
 func GenerateSub(req *parse.Request, outDir, sender, recipient, contact, dateCN string) (string, error) {
+	// 起草模式下发文单位即企业本身（发文方=所属企业），文件名去掉
+	// "A关于办理所属A"的重复拼接；转换模式（上级发文）仍保留"所属"
 	return generateWith(req, outDir, dateCN,
 		func(pt float64) *docxBuilder {
 			return RenderSubRequest(req, sender, recipient, dateCN, contact, pt)
 		},
-		OutFilename(sender, req.Kind, req.Companies))
+		subOutFilename(sender, req.Kind, req.Companies))
+}
+
+// subOutFilename 二级跳文件名：发文方与所属企业同名（起草单户）时
+// 输出"X关于办理X占有产权登记的请示"，否则沿用标准格式。
+func subOutFilename(sender, kind string, companies []parse.Company) string {
+	if len(companies) == 1 && companies[0].Name == sender {
+		return SafeFilename(fmt.Sprintf("%s关于办理%s%s的请示",
+			sender, sender, parse.TypePhrase[kind]))
+	}
+	return OutFilename(sender, kind, companies)
 }
 
 // generateWith 共用入口：文件名 → 逐档收紧承诺书行距（soffice 实测）→ 落盘。

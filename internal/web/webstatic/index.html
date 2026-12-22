@@ -349,8 +349,8 @@ async function loadMeta() {
   const cn = role === "sub" ? meta.subContactName : meta.contactName;
   const cp = role === "sub" ? meta.subContactPhone : meta.contactPhone;
   if (org && !$("dsender").value) $("dsender").value = org;
-  if (cn && !$("dcname").value) $("dcname").value = cn;
-  if (cp && !$("dcphone").value) $("dcphone").value = cp;
+  $("dcname").value = cn || "";
+  $("dcphone").value = cp || "";
   loadLedgerImports();
 }
 
@@ -799,18 +799,20 @@ const DFIELDS = [["est","成立日期"],["reg_place","注册地"],["level","级�
   ["reg_capital","注册资本"],["paid_capital","实收资本"],["uscc","统一社会信用代码"],
   ["org_form","组织形式"],["category","企业类别"],["industries","主要行业"]];
 
-function updateDraftOrgLine() {
+function updateDraftOrgLine(force) {
   const sub = $("dhop").value === "sub";
   $("dsender").parentElement.style.display = sub ? "" : "none";
   $("dtarget").textContent = sub
     ? "主送：" + (meta ? meta.group : "集团")
     : "发文单位：" + (meta ? meta.group : "集团") + " → 主送：" + (meta ? meta.submitTo : "省国资委");
   if (meta) {
-    if (!$("dcname").value) $("dcname").value = sub ? (meta.subContactName || "") : (meta.contactName || "");
-    if (!$("dcphone").value) $("dcphone").value = sub ? (meta.subContactPhone || "") : (meta.contactPhone || "");
+    // force=true（初始化/切换链条跳）时按角色覆盖为对应联系人——
+    // 否则切换角色后旧角色的联系人残留（v0.4 反馈的 BUG）
+    if (force || !$("dcname").value) $("dcname").value = sub ? (meta.subContactName || "") : (meta.contactName || "");
+    if (force || !$("dcphone").value) $("dcphone").value = sub ? (meta.subContactPhone || "") : (meta.contactPhone || "");
   }
 }
-$("dhop").addEventListener("change", updateDraftOrgLine);
+$("dhop").addEventListener("change", () => updateDraftOrgLine(true));
 
 (function buildDraftFields() {
   const tb = $("dfields");
