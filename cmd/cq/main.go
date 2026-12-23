@@ -23,7 +23,7 @@ import (
 )
 
 // Version 语义化版本；Phase 3 由 GoReleaser 注入正式版本号。
-const Version = "0.4.0"
+const Version = "0.5.0"
 
 const usage = `cq —— 产权请示生产工具（Go 版）
 
