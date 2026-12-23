@@ -122,7 +122,7 @@
   <h2>转换：下级单位请示 → 上级制式请示</h2>
   <form id="f">
     <input type="file" id="file" required accept=".pdf,.docx" multiple>
-    <span class="muted">可选多个文件（批量模式）</span>
+    <span class="muted" id="convhop"></span>
     <label>成文日期 <input type="date" id="date"></label>
     <label>登记类型
       <select id="kind">
@@ -148,6 +148,10 @@
     <table id="batch-table"></table>
     <p id="batch-files" class="files"></p>
   </div>
+  <details id="genhist-box" hidden>
+    <summary>最近生成（本机记录，服务重启后清空）</summary>
+    <table id="genhist" style="max-width:980px"></table>
+  </details>
   <details id="srcbox">
     <summary>原文预览（来自原文件信息提取）</summary>
     <pre id="source">（尚未解析）</pre>
@@ -305,6 +309,13 @@ function showTab(name) {
   }
 }
 
+function updateConvHop() {
+  const el = $("convhop");
+  if (!meta || !el) return;
+  el.textContent = meta.role === "sub"
+    ? "可选多个文件（批量模式）· 将生成本单位报集团的请示"
+    : "可选多个文件（批量模式）· 将生成集团报国资委的请示";
+}
 function updateBadges() {
   const bp = $("badge-profile"), bo = $("badge-ocr");
   bp.textContent = meta.hasProfile ? "配置 ✓" : "配置未完成";
@@ -318,6 +329,7 @@ async function loadMeta() {
   const r = await fetch("/api/meta");
   meta = await r.json();
   updateBadges();
+  updateConvHop();
   $("cg_group").value = meta.group || "";
   $("cg_submit").value = meta.submitTo || "";
   $("cg_cname").value = meta.contactName || "";
@@ -352,6 +364,9 @@ async function loadMeta() {
   $("dcname").value = cn || "";
   $("dcphone").value = cp || "";
   loadLedgerImports();
+  fetch("/api/draft/names").then(r => r.json()).then(d => {
+    $("dnames").innerHTML = (d.names || []).map(n => `<option value="${n}">`).join("");
+  });
 }
 
 // ---- 台账导入 ----
@@ -470,6 +485,41 @@ $("cu_run").addEventListener("click", async () => {
     }
   } finally { $("cu_run").disabled = false; }
 });
+
+
+// ---- 最近生成 ----
+async function loadGenHistory() {
+  try {
+    const r = await fetch("/api/gen/history");
+    const d = await r.json();
+    const recs = d.history || [];
+    const box = $("genhist-box"), tb = $("genhist");
+    box.hidden = recs.length === 0;
+    tb.innerHTML = "";
+    if (!recs.length) return;
+    const trh = document.createElement("tr");
+    ["时间", "类型", "产物（点击重下载）"].forEach(h => {
+      const th = document.createElement("th"); th.textContent = h; trh.appendChild(th);
+    });
+    tb.appendChild(trh);
+    recs.forEach((rec, i) => {
+      const tr = document.createElement("tr");
+      const tdT = document.createElement("td"); tdT.textContent = rec.time; tdT.style.whiteSpace = "nowrap";
+      const tdH = document.createElement("td"); tdH.textContent = rec.hop;
+      const tdF = document.createElement("td"); tdF.className = "files";
+      (rec.files || []).forEach(f => {
+        const a = document.createElement("a");
+        a.textContent = f;
+        a.href = "/api/gen/download?i=" + i + "&file=" + encodeURIComponent(f);
+        a.download = f;
+        a.style.marginRight = "10px";
+        tdF.appendChild(a);
+      });
+      tr.appendChild(tdT); tr.appendChild(tdH); tr.appendChild(tdF);
+      tb.appendChild(tr);
+    });
+  } catch (e) { /* 静默 */ }
+}
 
 // ---- 发起单位角色：按角色显隐配置行 ----
 function applyRole() {
@@ -593,6 +643,7 @@ $("f").addEventListener("submit", async e => {
       session = d.id;
       $("source").textContent = "批量模式：单份原文请切回单文件模式查看。";
       renderBatch(d);
+      loadGenHistory();
       $("batch").hidden = false;
       $("result").hidden = true;
     } else {
@@ -784,6 +835,7 @@ $("gen").addEventListener("click", async () => {
     const d = await r.json();
     if (d.error) { $("genmsg").innerHTML = '<span class="err">' + d.error + '</span>'; return; }
     $("genmsg").textContent = "完成";
+    loadGenHistory();
     const out = $("outputs"); out.innerHTML = "下载：";
     d.files.forEach(f => {
       const a = document.createElement("a");
@@ -991,6 +1043,7 @@ $("dgen").addEventListener("click", async () => {
     const d = await r.json();
     if (d.error) { $("dmsg").innerHTML = '<span class="err">' + d.error + '</span>'; return; }
     $("dmsg").textContent = "完成";
+    loadGenHistory();
     (d.warnings || []).forEach(w => console.log("提示:", w));
     const out = $("doutputs"); out.innerHTML = "下载：";
     d.files.forEach(f => {

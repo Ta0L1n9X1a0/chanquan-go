@@ -22,6 +22,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -51,6 +52,17 @@ type Server struct {
 	mu         sync.Mutex
 	sessions   map[string]*session
 	checkupRep string // 最近一次体检报告落盘路径
+
+	genMu      sync.Mutex
+	genHistory []GenRecord // 最近生成记录（本机内存，重启即清）
+}
+
+// GenRecord 一条生成记录（含产物路径，供重新下载）。
+type GenRecord struct {
+	Time  string   `json:"time"`
+	Hop   string   `json:"hop"`
+	Files []string `json:"files"`
+	Dir   string   `json:"-"`
 }
 
 type session struct {
@@ -120,6 +132,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/ledger/imports", s.handleLedgerImports)
 	mux.HandleFunc("POST /api/ledger/import/delete", s.handleLedgerImportDelete)
 	mux.HandleFunc("GET /api/ledger/template", s.handleLedgerTemplate)
+	mux.HandleFunc("GET /api/draft/names", s.handleDraftNames)
+	mux.HandleFunc("GET /api/gen/history", s.handleGenHistory)
+	mux.HandleFunc("GET /api/gen/download", s.handleGenDownload)
 	mux.HandleFunc("GET /api/checkup/status", s.handleCheckupStatus)
 	mux.HandleFunc("GET /api/conventions", s.handleConventions)
 	mux.HandleFunc("POST /api/conventions", s.handleConventions)
@@ -254,6 +269,91 @@ func (s *Server) handleCheckupReport(w http.ResponseWriter, _ *http.Request) {
 		"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 	w.Header().Set("Content-Disposition",
 		"attachment; filename*=UTF-8''"+url.PathEscape(filepath.Base(path)))
+	_, _ = w.Write(data)
+}
+
+// batchOutputs 汇总批量结果里成功项的产物文件名。
+func batchOutputs(results []BatchItem) []string {
+	var out []string
+	for _, it := range results {
+		if it.OK {
+			out = append(out, it.Outputs...)
+		}
+	}
+	return out
+}
+
+// recordGen 追加一条生成记录（保留最近 50 条，仅本机内存，重启即清）。
+func (s *Server) recordGen(hop, dir string, files []string) {
+	if len(files) == 0 {
+		return
+	}
+	s.genMu.Lock()
+	defer s.genMu.Unlock()
+	s.genHistory = append(s.genHistory, GenRecord{
+		Time:  time.Now().Format("2006-01-02 15:04"),
+		Hop:   hop,
+		Files: files,
+		Dir:   dir,
+	})
+	if len(s.genHistory) > 50 {
+		s.genHistory = s.genHistory[len(s.genHistory)-50:]
+	}
+}
+
+// handleGenHistory 最近生成记录（新→旧）。
+func (s *Server) handleGenHistory(w http.ResponseWriter, _ *http.Request) {
+	s.genMu.Lock()
+	recs := append([]GenRecord(nil), s.genHistory...)
+	s.genMu.Unlock()
+	for i, j := 0, len(recs)-1; i < j; i, j = i+1, j-1 {
+		recs[i], recs[j] = recs[j], recs[i]
+	}
+	if recs == nil {
+		recs = []GenRecord{}
+	}
+	writeJSON(w, map[string]any{"history": recs})
+}
+
+// handleGenDownload 按记录索引重下载产物。
+func (s *Server) handleGenDownload(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	idx, err := strconv.Atoi(q.Get("i"))
+	if err != nil || idx < 0 {
+		writeErr(w, 400, "参数错误")
+		return
+	}
+	file := q.Get("file")
+	if file == "" || strings.Contains(file, "..") || strings.Contains(file, "/") {
+		writeErr(w, 400, "文件名无效")
+		return
+	}
+	s.genMu.Lock()
+	recs := append([]GenRecord(nil), s.genHistory...)
+	s.genMu.Unlock()
+	if idx >= len(recs) {
+		writeErr(w, 404, "记录已失效（服务重启后清空）")
+		return
+	}
+	rec := recs[idx]
+	found := false
+	for _, f := range rec.Files {
+		if f == file {
+			found = true
+		}
+	}
+	if !found {
+		writeErr(w, 404, "该记录不含此文件")
+		return
+	}
+	data, err := os.ReadFile(filepath.Join(rec.Dir, "out", file))
+	if err != nil {
+		writeErr(w, 404, "产物文件已不存在（临时目录已清理）")
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+	w.Header().Set("Content-Disposition",
+		"attachment; filename*=UTF-8''"+url.PathEscape(file))
 	_, _ = w.Write(data)
 }
 
@@ -545,6 +645,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.sessions[id] = sess
 	s.mu.Unlock()
+	s.recordGen("转换", sess.dir, sess.outputs)
 
 	sourcePreview := strings.Join(ex.Paragraphs, "\n")
 	if len(sourcePreview) > 20000 {
@@ -823,6 +924,27 @@ func containsStr(list []string, s string) bool {
 	return false
 }
 
+// handleDraftNames 起草页企业名称联想预加载：台账＋记忆全部企业名（排序去重）。
+func (s *Server) handleDraftNames(w http.ResponseWriter, _ *http.Request) {
+	set := map[string]bool{}
+	if s.ledger != nil {
+		for name := range s.ledger.RowsByName {
+			set[name] = true
+		}
+	}
+	if s.mem != nil {
+		for name := range s.mem.Companies {
+			set[name] = true
+		}
+	}
+	names := make([]string, 0, len(set))
+	for name := range set {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	writeJSON(w, map[string]any{"names": names})
+}
+
 // handleDraftAutofill 按名称从记忆/台账带出企业要素（起草表单的"一键带出"）。
 func (s *Server) handleDraftAutofill(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(r.URL.Query().Get("name"))
@@ -1005,6 +1127,7 @@ func (s *Server) handleDraftGenerate(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.sessions[id] = sess
 	s.mu.Unlock()
+	s.recordGen("起草", sess.dir, sess.outputs)
 	writeJSON(w, map[string]any{"session": id, "files": files, "warnings": req.Warnings})
 }
 
