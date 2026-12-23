@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// 下载头使用真实文件名：中文按 RFC 5987 编码为 filename*=UTF-8''…，
+// 下载头使用真实文件名：中文按 RFC 5987 编码为 filename*=UTF-8”…，
 // 且可被浏览器无损还原——不再是占位名 download.docx。
 func TestContentDisposition(t *testing.T) {
 	name := "示例控股集团有限公司关于办理所属测试公司注销产权登记的请示.docx"
